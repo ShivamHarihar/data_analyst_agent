@@ -33,10 +33,10 @@ interface ChartsPanelProps {
 export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProps) {
   if (visualizations.length === 0) {
     return (
-      <div className="border border-slate-200 bg-white rounded-lg p-8 text-center">
+      <div className="border border-slate-200 bg-white rounded-xl p-8 text-center shadow-2xs">
         <p className="text-sm font-medium text-slate-900">No charts generated yet</p>
         <p className="text-xs text-slate-500 mt-1">
-          Assign an analytical task to generate monthly trends, top product rankings, regional breakdowns, and forecasts.
+          Run an analytical investigation to synthesize trend, product, regional, and forecast charts.
         </p>
       </div>
     );
@@ -47,7 +47,7 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
       {visualizations.map((viz) => (
         <section
           key={viz.id}
-          className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col"
+          className="bg-white border border-slate-200/90 rounded-xl p-5 flex flex-col shadow-2xs"
         >
           <div className="mb-4">
             <h3 className="text-sm font-semibold text-slate-900">{viz.title}</h3>
@@ -57,16 +57,16 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
             <ResponsiveContainer width="100%" height="100%">
               {viz.chartType === 'composed' ? (
                 <ComposedChart data={viz.data} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                   <XAxis
                     dataKey={viz.xKey}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
-                    axisLine={{ stroke: '#CBD5E1' }}
+                    tick={{ fontSize: 11, fill: '#475569' }}
+                    axisLine={{ stroke: '#cbd5e1' }}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={formatTickValue}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tick={{ fontSize: 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
                     width={58}
@@ -74,13 +74,15 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
                   <Tooltip
                     formatter={formatTooltipValue}
                     contentStyle={{
-                      backgroundColor: '#FFFFFF',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: '8px',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '10px',
                       fontSize: '12px',
+                      color: '#0f172a',
+                      boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: '#334155' }} />
                   {viz.series[0] && (
                     <Bar
                       dataKey={viz.series[0].key}
@@ -103,16 +105,16 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
                 </ComposedChart>
               ) : viz.chartType === 'line' ? (
                 <LineChart data={viz.data} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                   <XAxis
                     dataKey={viz.xKey}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
-                    axisLine={{ stroke: '#CBD5E1' }}
+                    tick={{ fontSize: 11, fill: '#475569' }}
+                    axisLine={{ stroke: '#cbd5e1' }}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={formatTickValue}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tick={{ fontSize: 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
                     width={58}
@@ -120,13 +122,15 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
                   <Tooltip
                     formatter={formatTooltipValue}
                     contentStyle={{
-                      backgroundColor: '#FFFFFF',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: '8px',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '10px',
                       fontSize: '12px',
+                      color: '#0f172a',
+                      boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: '#334155' }} />
                   {viz.series.map((s, idx) => (
                     <Line
                       key={s.key}
@@ -143,18 +147,18 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
                 </LineChart>
               ) : (
                 <BarChart data={viz.data} margin={{ top: 8, right: 12, left: 0, bottom: 12 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                   <XAxis
                     dataKey={viz.xKey}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
-                    axisLine={{ stroke: '#CBD5E1' }}
+                    tick={{ fontSize: 11, fill: '#475569' }}
+                    axisLine={{ stroke: '#cbd5e1' }}
                     tickLine={false}
                     interval={0}
                     tickFormatter={(v: string) => (v.length > 14 ? `${v.slice(0, 14)}...` : v)}
                   />
                   <YAxis
                     tickFormatter={formatTickValue}
-                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tick={{ fontSize: 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
                     width={58}
@@ -162,13 +166,15 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
                   <Tooltip
                     formatter={formatTooltipValue}
                     contentStyle={{
-                      backgroundColor: '#FFFFFF',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: '8px',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '10px',
                       fontSize: '12px',
+                      color: '#0f172a',
+                      boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px', color: '#334155' }} />
                   {viz.series.map((s) => (
                     <Bar
                       key={s.key}

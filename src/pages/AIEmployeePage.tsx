@@ -8,6 +8,9 @@ import {
   Send,
   ShieldCheck,
   XCircle,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
 } from 'lucide-react';
 import { nexusApi } from '../services/api';
 import { ChartsPanel } from '../components/ChartsPanel';
@@ -56,6 +59,8 @@ export function AIEmployeePage({
   const [bundle, setBundle] = useState<TaskResultsBundle | null>(null);
   const [loadingBundle, setLoadingBundle] = useState(false);
 
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+
   const [approvalNote, setApprovalNote] = useState('');
   const [decidingApproval, setDecidingApproval] = useState(false);
 
@@ -65,7 +70,8 @@ export function AIEmployeePage({
 
   useEffect(() => {
     if (!selectedDatasetId && datasets.length > 0) {
-      setSelectedDatasetId(datasets[0].id);
+      const sorted = [...datasets].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setSelectedDatasetId(sorted[0].id);
     }
   }, [datasets, selectedDatasetId]);
 
@@ -197,61 +203,76 @@ export function AIEmployeePage({
               {aiEmployee?.name ?? 'NEXUS Analyst'} Workspace
             </h1>
             <p className="text-sm text-slate-600 mt-0.5">
-              Assign analytical tasks, inspect multi-agent execution plans, approve checkpoints, and review evidence-backed deliverables.
+              Upload your data, describe what you want to analyze, and get charts, findings, and a report — all in one place.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Working mode">
-              <button
-                type="button"
-                onClick={() => setMode('autonomous')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  mode === 'autonomous'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Autonomous Mode
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('collaborative')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  mode === 'collaborative'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Collaborative Mode
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Reasoning engine">
-              <button
-                type="button"
-                onClick={() => setReasoningMode('gemini')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  reasoningMode === 'gemini'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Gemini AI
-              </button>
-              <button
-                type="button"
-                onClick={() => setReasoningMode('deterministic')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  reasoningMode === 'deterministic'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Deterministic Engine
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setAdvancedOpen(!advancedOpen)}
+              className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+            >
+              {advancedOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+              {advancedOpen ? 'Hide Options' : 'Show Options'}
+            </button>
           </div>
         </div>
+
+        {advancedOpen && (
+          <div className="pt-5 space-y-4 border-t border-slate-200">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Working mode">
+                <button
+                  type="button"
+                  onClick={() => setMode('autonomous')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    mode === 'autonomous'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Autonomous Mode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('collaborative')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    mode === 'collaborative'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Collaborative Mode
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Reasoning engine">
+                <button
+                  type="button"
+                  onClick={() => setReasoningMode('gemini')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    reasoningMode === 'gemini'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Gemini AI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReasoningMode('deterministic')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    reasoningMode === 'deterministic'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Deterministic Engine
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleAssignTask} className="pt-5 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -275,11 +296,14 @@ export function AIEmployeePage({
                 onChange={(e) => setSelectedDatasetId(e.target.value)}
                 className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
-                {datasets.map((ds) => (
-                  <option key={ds.id} value={ds.id}>
-                    {ds.displayName} ({ds.rowCount.toLocaleString()} rows · {ds.format.toUpperCase()})
-                  </option>
-                ))}
+                {datasets
+                  .slice()
+                  .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                  .map((ds) => (
+                    <option key={ds.id} value={ds.id}>
+                      {ds.displayName} ({ds.rowCount.toLocaleString()} rows · {ds.format.toUpperCase()})
+                    </option>
+                  ))}
               </select>
             </div>
           </div>
@@ -287,17 +311,17 @@ export function AIEmployeePage({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-medium text-slate-700">
-                Analytical Assignment Instructions
+                What do you want to analyze?
               </label>
               <button
                 type="button"
                 onClick={() => {
-                  setTitle('Milestone 01 — Sales Dataset Performance Audit');
+                  setTitle('Sales Performance Audit');
                   setPrompt(MILESTONE_PROMPT);
                 }}
                 className="text-xs font-medium text-blue-700 hover:text-blue-800"
               >
-                Load Milestone 01 Test Prompt
+                Load Example Prompt
               </button>
             </div>
             <textarea
@@ -305,16 +329,14 @@ export function AIEmployeePage({
               required
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe the metrics, trends, quality checks, and deliverables required..."
+              placeholder="e.g. Which region had the highest profit margin? Find top products by revenue and flag any data quality issues."
               className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 resize-y"
             />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
             <p className="text-xs text-slate-500">
-              {mode === 'autonomous'
-                ? 'Autonomous policy: executes profiling, deterministic analysis, SQL verification, forecasting, QC audit, and report delivery automatically.'
-                : 'Collaborative policy: pauses after profiling (Checkpoint 1) and after QC validation (Checkpoint 2) for your explicit approval.'}
+              NEXUS will profile your data, calculate metrics, generate charts, run quality checks, and write an executive report automatically.
             </p>
             <button
               type="submit"
@@ -322,7 +344,7 @@ export function AIEmployeePage({
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
             >
               <Play className="w-4 h-4" />
-              {submitting ? 'Executing Workflow...' : 'Assign & Run Analysis'}
+              {submitting ? 'Analyzing Data...' : 'Start Analysis'}
             </button>
           </div>
         </form>

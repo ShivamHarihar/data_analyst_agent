@@ -9,6 +9,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
+    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -21,6 +22,39 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.app-canvas-bg {
+  background-color: #f4f6fb;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(79, 70, 229, 0.08), transparent),
+    radial-gradient(ellipse 50% 40% at 95% 10%, rgba(14, 165, 233, 0.07), transparent),
+    linear-gradient(to right, rgba(15, 23, 42, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+/* Subtle light scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.14);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.25);
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

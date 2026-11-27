@@ -30,7 +30,8 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
 
   useEffect(() => {
     if (!selectedId && datasets.length > 0) {
-      setSelectedId(datasets[0].id);
+      const sorted = [...datasets].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setSelectedId(sorted[0].id);
     }
   }, [datasets, selectedId]);
 

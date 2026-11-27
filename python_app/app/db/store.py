@@ -182,64 +182,7 @@ def seed_workspace_with_starter_data(
     )
     db.aiEmployees.append(ai_employee)
 
-    sample = generate_sample_sales_rows()
-    dataset_id = db.new_id()
-    filename = "sample_sales_2025.csv"
-    file_path = str(UPLOADS_DIR / f"{dataset_id}_{filename}")
-    with open(file_path, "w", encoding="utf-8") as f:
-        f.write(sample["csv_text"])
-
-    from app.tools.analytical_engine import profile_dataset
-
-    profile = profile_dataset(dataset_id, sample["rows"], sample["columns"])
-    db.dataProfiles.append(profile)
-
-    dataset = StoredDataset(
-        id=dataset_id,
-        workspaceId=workspace_id,
-        organizationId=org_id,
-        filename=filename,
-        displayName="FY2025 Enterprise Sales Dataset",
-        format="csv",
-        sizeBytes=len(sample["csv_text"].encode("utf-8")),
-        rowCount=len(sample["rows"]),
-        columnCount=len(sample["columns"]),
-        columns=sample["columns"],
-        isSample=True,
-        parentDatasetId=None,
-        filePath=file_path,
-        createdAt=now,
-        deletedAt=None,
-    )
-    db.datasets.append(dataset)
-    db.datasetRows[dataset_id] = sample["rows"]
-
-    data_source = StoredDataSource(
-        id=db.new_id(),
-        workspaceId=workspace_id,
-        organizationId=org_id,
-        name="Workspace Analytics Warehouse (Read-Only)",
-        sourceType="postgresql_readonly",
-        hostDisplay="warehouse.internal:5432",
-        databaseName="nexus_analytics_ro",
-        readOnlyAccount="nexus_reader_ro",
-        allowedTables=["sales_orders", "sample_sales_2025"],
-        queryTimeoutSeconds=15,
-        rowLimit=500,
-        status="connected",
-        lastTestedAt=now,
-        connectionConfigEncrypted=encrypt_sensitive_config({
-            "host": "warehouse.internal",
-            "port": 5432,
-            "database": "nexus_analytics_ro",
-            "user": "nexus_reader_ro",
-            "sslMode": "require",
-        }),
-        createdAt=now,
-    )
-    db.dataSources.append(data_source)
-
-    return {"aiEmployee": ai_employee, "dataset": dataset, "dataSource": data_source}
+    return {"aiEmployee": ai_employee, "dataset": None, "dataSource": None}
 
 
 def create_initial_db() -> NexusDatabase:
