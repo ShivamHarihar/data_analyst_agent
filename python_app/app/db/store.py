@@ -3,7 +3,9 @@ import math
 import os
 import pathlib
 import re
+import ssl
 from typing import Any, Dict, List, Optional
+from urllib.parse import parse_qs, unquote, urlparse
 
 from app.core.security import encrypt_sensitive_config, hash_password, resolve_safe_path
 from app.models import (
@@ -35,9 +37,45 @@ from app.models import (
     Workspace,
 )
 
-STORAGE_ROOT = pathlib.Path(os.getcwd()) / "storage"
+STORAGE_ROOT = (
+    pathlib.Path("/tmp/nexus_storage")
+    if os.environ.get("VERCEL")
+    else pathlib.Path(os.getcwd()) / "storage"
+)
 UPLOADS_DIR = STORAGE_ROOT / "uploads"
 DB_FILE = STORAGE_ROOT / "nexus_db.json"
+
+
+def _get_database_url() -> str:
+    return (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or "").strip()
+
+
+def is_postgres_enabled() -> bool:
+    return bool(_get_database_url())
+
+
+def _connect_postgres():
+    import psycopg2
+
+    raw_url = _get_database_url()
+    if "sslmode=" not in raw_url:
+        sep = "&" if "?" in raw_url else "?"
+        raw_url = f"{raw_url}{sep}sslmode=require"
+    return psycopg2.connect(raw_url)
+
+
+def _ensure_postgres_table(conn) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS nexus_state (
+                id TEXT PRIMARY KEY,
+                data JSONB NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
+    conn.commit()
 
 
 def ensure_storage_dirs() -> None:
@@ -166,7 +204,7 @@ def seed_workspace_with_starter_data(
     ai_employee = AIEmployee(
         id=db.new_id(),
         workspaceId=workspace_id,
-        name="NEXUS Analyst",
+        name="AnalytixIQ Analyst",
         title="Autonomous Data Analyst Employee",
         configuration=AIEmployeeConfig(
             defaultMode="autonomous",
@@ -218,10 +256,38 @@ def create_initial_db() -> NexusDatabase:
 _db_instance: Optional[NexusDatabase] = None
 
 
+def reset_db_cache() -> None:
+    global _db_instance
+    _db_instance = None
+
+
 def get_db() -> NexusDatabase:
     global _db_instance
     if _db_instance is not None:
         return _db_instance
+
+    if is_postgres_enabled():
+        try:
+            conn = _connect_postgres()
+            try:
+                _ensure_postgres_table(conn)
+                with conn.cursor() as cur:
+                    cur.execute("SELECT data FROM nexus_state WHERE id = 'primary' LIMIT 1")
+                    row = cur.fetchone()
+                if row and row[0]:
+                    raw_data = row[0]
+                    parsed = json.loads(raw_data) if isinstance(raw_data, str) else raw_data
+                    if isinstance(parsed, dict) and isinstance(parsed.get("workspaces"), list) and len(parsed["workspaces"]) > 0:
+                        _db_instance = NexusDatabase.from_dict(parsed)
+                        return _db_instance
+            finally:
+                conn.close()
+        except Exception as err:
+            print(f"Postgres read failed, falling back to initialization: {err}")
+        _db_instance = create_initial_db()
+        save_db()
+        return _db_instance
+
     ensure_storage_dirs()
     if DB_FILE.exists():
         try:
@@ -239,6 +305,25 @@ def get_db() -> NexusDatabase:
 
 def save_db() -> None:
     if _db_instance is None:
+        return
+    if is_postgres_enabled():
+        payload = json.dumps(_db_instance.to_dict())
+        conn = _connect_postgres()
+        try:
+            _ensure_postgres_table(conn)
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO nexus_state (id, data, updated_at)
+                    VALUES ('primary', %s::jsonb, NOW())
+                    ON CONFLICT (id) DO UPDATE
+                    SET data = EXCLUDED.data, updated_at = NOW()
+                    """,
+                    (payload,),
+                )
+            conn.commit()
+        finally:
+            conn.close()
         return
     ensure_storage_dirs()
     DB_FILE.write_text(json.dumps(_db_instance.to_dict(), indent=2), encoding="utf-8")

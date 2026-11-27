@@ -49,7 +49,7 @@ const STAGES: Array<{ id: PipelineStage; label: string; subtitle: string }> = [
   { id: 1, label: 'Data & Audit', subtitle: 'Ingest, schema & clean' },
   { id: 2, label: 'Brief & Mode', subtitle: 'Objective & guardrails' },
   { id: 3, label: 'Agent Trace', subtitle: 'SQL, ML & QC telemetry' },
-  { id: 4, label: 'Intelligence', subtitle: 'Power BI, copilot & export' },
+  { id: 4, label: 'Intelligence', subtitle: 'Executive BI, copilot & export' },
 ];
 
 function buildDynamicSuggestions(dataset: Dataset | null): Array<{ title: string; prompt: string }> {
@@ -198,6 +198,14 @@ export function WorkspacePipelinePage({
       .then((res) => {
         if (!active) return;
         setBundle(res);
+        const sem = res.profile?.detectedSemanticColumns;
+        const reg = sem?.regionColumn;
+        const rev = sem?.revenueColumn;
+        if (reg && rev && /^[a-zA-Z0-9_]+$/.test(reg) && /^[a-zA-Z0-9_]+$/.test(rev)) {
+          setCustomSql(`SELECT ${reg}, SUM(${rev}) AS total_revenue, COUNT(*) AS orders FROM sales_orders GROUP BY ${reg} ORDER BY total_revenue DESC LIMIT 10`);
+        } else {
+          setCustomSql('SELECT * FROM sales_orders LIMIT 15');
+        }
         setStage(res.task.status === 'completed' ? 4 : 3);
       })
       .catch((err) => {
@@ -216,6 +224,9 @@ export function WorkspacePipelinePage({
     setUploadError(null);
     try {
       const res = await nexusApi.uploadDataset(file);
+      onSelectTask(null);
+      setBundle(null);
+      setStage(1);
       await onRefreshWorkspace();
       setSelectedDatasetId(res.dataset.id);
       setTitle('');
@@ -385,7 +396,7 @@ export function WorkspacePipelinePage({
   return (
     <div className="space-y-6">
       {/* Top Pipeline Command Header + 4-Stage Stepper */}
-      <section className="bg-white/95 border border-slate-200/90 rounded-xl p-5 shadow-2xs space-y-4">
+      <section className="card-3d rounded-2xl p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center shrink-0 mt-0.5">
@@ -394,7 +405,7 @@ export function WorkspacePipelinePage({
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-semibold text-slate-900 tracking-tight">
-                  {aiEmployee?.name ?? 'NEXUS Analyst'}
+                  {aiEmployee?.name ?? 'AnalytixIQ Analyst'}
                 </h1>
                 <span className="px-2 py-0.5 text-[10px] font-mono rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold">
                   MULTI-AGENT PIPELINE
@@ -440,7 +451,7 @@ export function WorkspacePipelinePage({
         </div>
 
         {/* 4-Stage Precision Stepper */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {STAGES.map((s) => {
             const isActive = stage === s.id;
             const isReachable = s.id <= 2 || Boolean(bundle);
@@ -450,7 +461,7 @@ export function WorkspacePipelinePage({
                 type="button"
                 disabled={!isReachable}
                 onClick={() => isReachable && setStage(s.id)}
-                className={`relative text-left p-3.5 rounded-lg border transition-all ${
+                className={`relative text-left p-2.5 sm:p-3 rounded-lg border transition-all ${
                   isActive
                     ? 'border-indigo-500 bg-indigo-50/70 shadow-2xs'
                     : isReachable
@@ -493,7 +504,7 @@ export function WorkspacePipelinePage({
             transition={{ duration: 0.18 }}
             className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
           >
-            <section className="xl:col-span-5 bg-white/95 border border-slate-200/90 rounded-xl p-5 shadow-2xs space-y-4">
+            <section className="xl:col-span-5 card-3d rounded-2xl p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-slate-900">1. Ingest Dataset</h2>
                 <input
@@ -582,7 +593,7 @@ export function WorkspacePipelinePage({
               </div>
             </section>
 
-            <section className="xl:col-span-7 bg-white/95 border border-slate-200/90 rounded-xl p-5 shadow-2xs space-y-5">
+            <section className="xl:col-span-7 card-3d rounded-2xl p-5 space-y-5">
               {loadingDataset || !datasetDetail ? (
                 <div className="py-16 text-center text-xs text-slate-500 font-mono">
                   {loadingDataset
@@ -603,7 +614,7 @@ export function WorkspacePipelinePage({
                     <button
                       type="button"
                       onClick={() => setStage(2)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shrink-0 shadow-xs"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white btn-3d-primary rounded-lg shrink-0"
                     >
                       Continue to Brief
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -752,7 +763,7 @@ export function WorkspacePipelinePage({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
-            className="bg-white/95 border border-slate-200/90 rounded-xl p-6 max-w-3xl shadow-2xs space-y-5"
+            className="bg-white/95 border border-slate-200/90 rounded-xl p-6 max-w-5xl mx-auto shadow-2xs space-y-5"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
@@ -1010,7 +1021,7 @@ export function WorkspacePipelinePage({
                   </section>
 
                   {/* Right: Evidence Inspector */}
-                  <section className="xl:col-span-7 bg-white/95 border border-slate-200/90 rounded-xl p-5 shadow-2xs space-y-5">
+                  <section className="xl:col-span-7 card-3d rounded-2xl p-5 space-y-5">
                     {activeStep && (
                       <>
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1185,19 +1196,19 @@ export function WorkspacePipelinePage({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
-            className="space-y-6"
+            className="space-y-4"
           >
-            <section className="bg-white/95 border border-slate-200/90 rounded-xl p-5 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
+            <section className="bg-white/95 border border-slate-200/90 rounded-xl p-3.5 sm:p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div className="min-w-0">
                 <div className="text-[10px] font-mono text-emerald-700 font-semibold uppercase tracking-wider">
                   Verified Intelligence Deliverable
                 </div>
-                <h2 className="text-base font-semibold text-slate-900 mt-0.5">
+                <h2 className="text-sm sm:text-base font-semibold text-slate-900 mt-0.5 truncate">
                   {bundle.report?.title ?? bundle.task.title}
                 </h2>
               </div>
               {bundle.report && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {bundle.analysisRun && (
                     <div className="inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg mr-1">
                       <button
@@ -1209,7 +1220,7 @@ export function WorkspacePipelinePage({
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Power BI Landscape
+                        Executive BI (16:9)
                       </button>
                       <button
                         type="button"
@@ -1279,7 +1290,12 @@ export function WorkspacePipelinePage({
                     </section>
                   )}
 
-                  {bundle.visualizations.length > 0 && <ChartsPanel visualizations={bundle.visualizations} />}
+                  {bundle.visualizations.length > 0 && (
+                    <ChartsPanel
+                      visualizations={bundle.visualizations}
+                      currencySymbol={bundle.profile?.detectedSemanticColumns?.currencySymbol ?? '$'}
+                    />
+                  )}
 
                   {bundle.report && (
                     <section className="bg-white/95 border border-slate-200/90 rounded-xl p-5 shadow-2xs space-y-4">

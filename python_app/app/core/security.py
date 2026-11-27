@@ -19,7 +19,23 @@ SESSION_SECRET = os.environ.get("SESSION_SECRET", "")
 ENCRYPTION_KEY = os.environ.get("ENCRYPTION_KEY", "")
 
 if not SESSION_SECRET or len(SESSION_SECRET) < 16:
-    SESSION_SECRET = hashlib.sha256(os.urandom(32)).hexdigest()
+    if os.environ.get("VERCEL"):
+        # Deterministic fallback across serverless instances if SESSION_SECRET env var is unset
+        _seed = (
+            os.environ.get("DATABASE_URL")
+            or os.environ.get("POSTGRES_URL")
+            or os.environ.get("GEMINI_API_KEY")
+            or "nexus-ai-vercel-default-secret"
+        )
+        SESSION_SECRET = hashlib.sha256(f"nexus-session:{_seed}".encode()).hexdigest()
+    else:
+        _secret_file = Path(os.getcwd()) / "storage" / ".session_secret"
+        _secret_file.parent.mkdir(parents=True, exist_ok=True)
+        if _secret_file.exists():
+            SESSION_SECRET = _secret_file.read_text(encoding="utf-8").strip()
+        else:
+            SESSION_SECRET = hashlib.sha256(os.urandom(32)).hexdigest()
+            _secret_file.write_text(SESSION_SECRET, encoding="utf-8")
 
 _enc_key_material = ENCRYPTION_KEY if ENCRYPTION_KEY and len(ENCRYPTION_KEY) >= 8 else SESSION_SECRET
 ENCRYPTION_KEY_BUFFER = hashlib.sha256(_enc_key_material.encode()).digest()

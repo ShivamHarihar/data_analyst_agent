@@ -4,7 +4,7 @@ import math
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
 
@@ -95,6 +95,9 @@ def parse_dataset_buffer(buffer: bytes, filename: str) -> Dict[str, Any]:
         rows, columns = parse_csv_text(buffer.decode("utf-8"))
         return {"rows": rows, "columns": columns, "format": "csv"}
 
+    if lower.endswith(".xls"):
+        raise ValueError("Legacy .xls format is not supported. Please save the file as .xlsx or .csv.")
+
     # Excel (.xlsx) parsing via openpyxl
     workbook = load_workbook(filename=io.BytesIO(buffer), data_only=True)
     if len(workbook.worksheets) == 0:
@@ -118,12 +121,13 @@ def parse_dataset_buffer(buffer: bytes, filename: str) -> Dict[str, Any]:
             break
         obj: DataRow = {}
         for idx, col in enumerate(clean_columns):
-            cell = row[idx]
-            raw_val = cell.value
+            raw_val = row[idx].value if idx < len(row) else None
             if raw_val is None or raw_val == "":
                 obj[col] = None
-            elif isinstance(raw_val, datetime):
+            elif isinstance(raw_val, (datetime, date)):
                 obj[col] = raw_val.isoformat()[:10]
+            elif isinstance(raw_val, float) and (math.isnan(raw_val) or math.isinf(raw_val)):
+                obj[col] = None
             elif isinstance(raw_val, dict) and "result" in raw_val:
                 obj[col] = raw_val.get("result") or None
             elif isinstance(raw_val, dict) and "text" in raw_val:
@@ -213,6 +217,49 @@ def quantile(sorted_vals: List[float], q: float) -> float:
 
 def round2(n: float) -> float:
     return round(n + 1e-12, 2)
+
+
+REGION_TYPO_MAP = {
+    "noth": "North",
+    "nrth": "North",
+    "nroth": "North",
+    "soth": "South",
+    "sout": "South",
+    "esat": "East",
+    "est": "East",
+    "wset": "West",
+    "wst": "West",
+    "centrl": "Central",
+    "cntral": "Central",
+}
+
+
+def canonical_label(val: Any) -> str:
+    cleaned = " ".join(str(val).strip().split())
+    lower = cleaned.lower()
+    if lower in REGION_TYPO_MAP:
+        return REGION_TYPO_MAP[lower]
+    return cleaned.title()
+
+
+def detect_currency_symbol(columns: List[str], rows: List[DataRow]) -> str:
+    col_blob = " ".join(c.lower() for c in columns)
+    if "inr" in col_blob or "₹" in col_blob or "rupee" in col_blob:
+        return "₹"
+    if "eur" in col_blob or "€" in col_blob:
+        return "€"
+    if "gbp" in col_blob or "£" in col_blob:
+        return "£"
+    for r in rows[:50]:
+        for v in r.values():
+            if isinstance(v, str):
+                if "₹" in v or "INR" in v.upper():
+                    return "₹"
+                if "€" in v:
+                    return "€"
+                if "£" in v:
+                    return "£"
+    return "$"
 
 
 def detect_semantic_column(
@@ -326,24 +373,57 @@ def profile_dataset(dataset_id: str, rows: List[DataRow], columns: List[str]) ->
         or None
     )
 
-    revenue_column = (
-        _find([re.compile(p) for p in [r"revenue", r"sales", r"amount", r"turnover", r"gmv", r"total"]], "number")
-        or next((c.name for c in col_profiles if c.inferredType == "number"), None)
+    non_price_numeric = [c.name for c in col_profiles if c.inferredType == "number" and "price" not in c.name.lower()]
+    units_column = (
+        _find(
+            [re.compile(p) for p in [r"\bqty\b", r"\bquantity\b", r"\bunits?\b", r"\bvolume\b", r"\bcount\b", r"\borders?\b"]],
+            "number",
+            [c.name for c in col_profiles if c.inferredType == "number" and c.name not in non_price_numeric],
+        )
+        or None
+    )
+
+    price_column = (
+        _find([re.compile(p) for p in [r"unit[_\s]*price", r"\bprice\b", r"\brate\b"]], "number", [units_column] if units_column else [])
+        or None
+    )
+
+    discount_column = (
+        _find([re.compile(p) for p in [r"discount"]], "number", [c for c in [units_column, price_column] if c])
         or None
     )
 
     profit_column = (
-        _find([re.compile(p) for p in [r"profit", r"net_income", r"margin_usd", r"ebitda", r"earnings"]], "number", [revenue_column] if revenue_column else [])
+        _find([re.compile(p) for p in [r"profit", r"net_income", r"margin", r"ebitda", r"earnings"]], "number", [c for c in [units_column, price_column, discount_column] if c])
         or None
     )
 
     cost_column = (
-        _find([re.compile(p) for p in [r"cost", r"cogs", r"expense", r"spend"]], "number", [c for c in [revenue_column, profit_column] if c])
+        _find([re.compile(p) for p in [r"cost", r"cogs", r"expense", r"spend"]], "number", [c for c in [units_column, price_column, discount_column, profit_column] if c])
         or None
     )
 
-    units_column = (
-        _find([re.compile(p) for p in [r"unit", r"qty", r"quantity", r"volume", r"count", r"orders"]], "number", [c for c in [revenue_column, profit_column, cost_column] if c])
+    excluded_from_rev = {c for c in [units_column, price_column, discount_column, profit_column, cost_column] if c}
+    revenue_column = (
+        _find(
+            [re.compile(p) for p in [r"net[_\s]*(sales|revenue)", r"revenue", r"sales", r"amount", r"turnover", r"gmv", r"total"]],
+            "number",
+            list(excluded_from_rev),
+        )
+        or (
+            None
+            if price_column
+            else next(
+                (
+                    c.name
+                    for c in col_profiles
+                    if c.inferredType == "number"
+                    and c.name not in excluded_from_rev
+                    and "id" not in c.name.lower()
+                ),
+                None,
+            )
+        )
         or None
     )
 
@@ -380,6 +460,8 @@ def profile_dataset(dataset_id: str, rows: List[DataRow], columns: List[str]) ->
         or None
     )
 
+    currency_symbol = detect_currency_symbol(columns, rows)
+
     return DataProfile(
         id=str(uuid4()),
         datasetId=dataset_id,
@@ -398,6 +480,9 @@ def profile_dataset(dataset_id: str, rows: List[DataRow], columns: List[str]) ->
             "profitColumn": profit_column,
             "costColumn": cost_column,
             "unitsColumn": units_column,
+            "priceColumn": price_column,
+            "discountColumn": discount_column,
+            "currencySymbol": currency_symbol,
         },
         generatedAt=datetime.now(timezone.utc).isoformat(),
     )
@@ -421,7 +506,10 @@ def run_cleaning_pipeline(
     cleaned_rows: List[DataRow] = []
 
     for idx, raw_row in enumerate(rows):
-        sig = "||".join("" if is_missing(raw_row.get(c)) else str(raw_row.get(c)).strip() for c in columns)
+        sig = "||".join(
+            "" if is_missing(raw_row.get(c)) else " ".join(str(raw_row.get(c)).strip().lower().split())
+            for c in columns
+        )
         if options.dropDuplicates and sig in seen:
             duplicates_removed += 1
             if len(sample_changes) < 15:
@@ -495,6 +583,14 @@ def run_cleaning_pipeline(
                             "reason": "Standardized to ISO YYYY-MM-DD",
                         })
                     val = iso
+            elif col in (
+                profile.detectedSemanticColumns.get("regionColumn"),
+                profile.detectedSemanticColumns.get("productColumn"),
+            ) and isinstance(val, str):
+                norm = canonical_label(val)
+                if norm != val:
+                    whitespace_trimmed += 1
+                    val = norm
 
             next_row[col] = val
 
@@ -560,6 +656,8 @@ def run_full_deterministic_analysis(
     profit_column = semantic.get("profitColumn")
     cost_column = semantic.get("costColumn")
     units_column = semantic.get("unitsColumn")
+    price_column = semantic.get("priceColumn")
+    discount_column = semantic.get("discountColumn")
 
     total_revenue = 0.0
     total_profit = 0.0
@@ -573,12 +671,27 @@ def run_full_deterministic_analysis(
     revenue_values: List[Dict[str, Any]] = []
 
     for idx, row in enumerate(rows):
-        rev = parse_numeric(row.get(revenue_column)) if revenue_column else None
+        units = parse_numeric(row.get(units_column)) if units_column else None
+        if revenue_column:
+            rev = parse_numeric(row.get(revenue_column))
+        elif price_column:
+            unit_price = parse_numeric(row.get(price_column))
+            disc = parse_numeric(row.get(discount_column)) if discount_column else None
+            qty_for_rev = units if units is not None else 1.0
+            rev = (
+                qty_for_rev * unit_price * (1.0 - (disc / 100.0 if disc is not None else 0.0))
+                if unit_price is not None
+                else None
+            )
+        else:
+            rev = None
+
         cost = parse_numeric(row.get(cost_column)) if cost_column else None
         prof = parse_numeric(row.get(profit_column)) if profit_column else None
         if prof is None and rev is not None and cost is not None:
             prof = rev - cost
-        units = parse_numeric(row.get(units_column)) if units_column else 1
+        if units is None and not units_column:
+            units = 1
 
         if rev is not None:
             total_revenue += rev
@@ -597,7 +710,7 @@ def run_full_deterministic_analysis(
             total_units += units
 
         if product_column:
-            prod = "Unassigned" if is_missing(row.get(product_column)) else str(row.get(product_column)).strip()
+            prod = "Unassigned" if is_missing(row.get(product_column)) else canonical_label(row.get(product_column))
             cur = product_agg.get(prod, {"revenue": 0.0, "profit": 0.0, "units": 0})
             cur["revenue"] += rev or 0
             cur["profit"] += prof or 0
@@ -615,7 +728,7 @@ def run_full_deterministic_analysis(
                 month_agg[ym] = cur
 
         if region_column:
-            reg = "Unassigned" if is_missing(row.get(region_column)) else str(row.get(region_column)).strip()
+            reg = "Unassigned" if is_missing(row.get(region_column)) else canonical_label(row.get(region_column))
             cur = region_agg.get(reg, {"revenue": 0.0, "profit": 0.0, "orders": 0})
             cur["revenue"] += rev or 0
             cur["profit"] += prof or 0
@@ -1071,27 +1184,32 @@ def run_full_deterministic_analysis(
     ))
 
     if len(forecast) > 0:
+        sym = profile.detectedSemanticColumns.get("currencySymbol") or "$"
         next_q_total = round2(sum(f["predictedRevenue"] for f in forecast))
+        forecast_desc = ", ".join(
+            f"{f['period']}: {sym}{f['predictedRevenue']:,.0f}" for f in forecast
+        )
         deterministic_findings.append(Finding(
             id=str(uuid4()),
             analysisRunId=analysis_run_id,
             category="forecast",
-            title=f"Projected next 3 months revenue: ${next_q_total:,.0f}",
+            title=f"Projected next 3 months revenue: {sym}{next_q_total:,.0f}",
             description=(
-                f"OLS time-series regression projects {', '.join(f'{f['period']}: ${f['predictedRevenue']:,.0f}' for f in forecast)} "
-                f"with model fit R² = {r2:.2f} and RMSE = ${rmse:,.0f}."
+                f"OLS time-series regression projects {forecast_desc} "
+                f"with model fit R² = {r2:.2f} and RMSE = {sym}{rmse:,.0f}."
             ),
             severity="neutral",
             evidence={
-                "next3MonthsProjected": f"${next_q_total:,.0f}",
+                "next3MonthsProjected": f"{sym}{next_q_total:,.0f}",
                 "modelR2": f"{r2:.2f}",
-                "rmse": f"${rmse:,.0f}",
+                "rmse": f"{sym}{rmse:,.0f}",
             },
         ))
 
+    sym = profile.detectedSemanticColumns.get("currencySymbol") or "$"
     deterministic_summary = (
-        f"Analysis of {profile.rowCount:,} records confirms ${total_revenue:,.0f} in total revenue "
-        f"and ${total_profit:,.0f} in net profit ({profit_margin_pct}% margin). "
+        f"Analysis of {profile.rowCount:,} records confirms {sym}{total_revenue:,.0f} in total revenue "
+        f"and {sym}{total_profit:,.0f} in net profit ({profit_margin_pct}% margin). "
         + (f"{top_prod['product']} is the #1 product ({top_prod['sharePct']}% revenue share). " if top_prod else "")
         + (f"{top_region['region']} leads regional performance ({top_region['sharePct']}% share). " if top_region else "")
         + f"Data validation surfaced {profile.totalMissingCells} missing values and {profile.duplicateRowCount} duplicate records requiring remediation prior to automated executive publishing."
@@ -1116,7 +1234,7 @@ def run_full_deterministic_analysis(
             else "Maintain automated schema and completeness checks on incoming file drops."
         ),
         (
-            f"Review the {len(outliers)} high-value transactions exceeding ${high_threshold:,.0f} to separate enterprise bulk orders from data-entry errors."
+            f"Review the {len(outliers)} high-value transactions exceeding {sym}{high_threshold:,.0f} to separate enterprise bulk orders from data-entry errors."
             if len(outliers) > 0
             else "Monitor monthly margin variance against the OLS forecast baseline."
         ),

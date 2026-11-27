@@ -22,13 +22,13 @@ export function DataHubPage({ datasets, onRefreshWorkspace }: DataHubPageProps) 
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg self-start shadow-2xs">
+        <div className="inline-flex items-center gap-1 p-1 card-3d rounded-xl self-start">
           <button
             type="button"
             onClick={() => setTab('datasets')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
               tab === 'datasets'
-                ? 'bg-indigo-600 text-white shadow-xs'
+                ? 'btn-3d-primary text-white'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -38,9 +38,9 @@ export function DataHubPage({ datasets, onRefreshWorkspace }: DataHubPageProps) 
           <button
             type="button"
             onClick={() => setTab('sources')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
               tab === 'sources'
-                ? 'bg-indigo-600 text-white shadow-xs'
+                ? 'btn-3d-primary text-white'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >

@@ -48,10 +48,14 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    const msg =
-      typeof data === 'object' && data !== null && 'error' in data
-        ? String((data as { error: unknown }).error)
-        : `Request failed (${res.status})`;
+    let msg = `Request failed (${res.status})`;
+    if (typeof data === 'object' && data !== null) {
+      if ('detail' in data && (data as { detail: unknown }).detail) {
+        msg = String((data as { detail: unknown }).detail);
+      } else if ('error' in data && (data as { error: unknown }).error) {
+        msg = String((data as { error: unknown }).error);
+      }
+    }
     throw new Error(msg);
   }
   return data as T;
@@ -68,7 +72,7 @@ export interface SessionResponse {
 
 export const nexusApi = {
   health: () =>
-    apiFetch<{ application: string; status: string; geminiConfigured: boolean; maxUploadMb: number }>(
+    apiFetch<{ application: string; status: string; geminiConfigured: boolean; geminiModel?: string; maxUploadMb: number }>(
       '/api/v1/health'
     ),
 
@@ -110,6 +114,17 @@ export const nexusApi = {
     apiFetch<{ aiEmployee: AIEmployee }>('/api/v1/ai-employee', {
       method: 'PATCH',
       body: JSON.stringify(body),
+    }),
+
+  configureGemini: (body: { apiKey?: string; model?: string }) =>
+    apiFetch<{ geminiConfigured: boolean; geminiModel: string }>('/api/v1/settings/gemini', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  testGemini: () =>
+    apiFetch<{ ok: boolean; model: string; message: string }>('/api/v1/settings/gemini/test', {
+      method: 'POST',
     }),
 
   getOverview: () => apiFetch<OverviewPayload>('/api/v1/overview'),

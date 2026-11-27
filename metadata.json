@@ -1,5 +1,5 @@
 {
-  "name": "NEXUS AI",
+  "name": "AnalytixIQ",
   "description": "Autonomous Data Analyst Employee platform with autonomous and collaborative multi-agent workflows, CSV/Excel and read-only SQL data sources, deterministic statistical profiling, interactive charts, and evidence-backed executive reports.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

@@ -43,10 +43,10 @@ interface PowerBIReportCanvasProps {
 
 const PIE_COLORS = ['#2563eb', '#0d9488', '#f59e0b', '#7c3aed', '#e11d48', '#0284c7'];
 
-function fmtCurrency(val: number): string {
-  if (Math.abs(val) >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
-  if (Math.abs(val) >= 1_000) return `$${(val / 1_000).toFixed(1)}k`;
-  return `$${val.toLocaleString()}`;
+function fmtCurrency(val: number, sym = '$'): string {
+  if (Math.abs(val) >= 1_000_000) return `${sym}${(val / 1_000_000).toFixed(2)}M`;
+  if (Math.abs(val) >= 1_000) return `${sym}${(val / 1_000).toFixed(1)}k`;
+  return `${sym}${val.toLocaleString()}`;
 }
 
 export function PowerBIReportCanvas({
@@ -58,19 +58,61 @@ export function PowerBIReportCanvas({
   report,
 }: PowerBIReportCanvasProps) {
   const m = analysisRun.metricsSummary;
+  const detected = profile?.detectedSemanticColumns;
+  const currencySym = useMemo(() => {
+    if (detected?.currencySymbol) return detected.currencySymbol;
+    const cols = profile?.columns?.map((c) => c.name.toLowerCase()).join(' ') ?? '';
+    if (cols.includes('inr') || cols.includes('₹')) return '₹';
+    return '$';
+  }, [detected?.currencySymbol, profile?.columns]);
+  const revLabel = detected?.revenueColumn ? `Total Revenue (${detected.revenueColumn})` : 'Total Revenue';
   const [selectedRegion, setSelectedRegion] = useState<string>('ALL');
   const [periodWindow, setPeriodWindow] = useState<'ALL' | 'RECENT_6' | 'FIRST_6'>('ALL');
   const [metricFocus, setMetricFocus] = useState<'revenue' | 'profit'>('revenue');
   const [fullscreen, setFullscreen] = useState(false);
 
+  const normalizedRegions = useMemo(() => {
+    const typoMap: Record<string, string> = {
+      noth: 'North',
+      nrth: 'North',
+      nroth: 'North',
+      soth: 'South',
+      sout: 'South',
+      esat: 'East',
+      est: 'East',
+      wset: 'West',
+      wst: 'West',
+      centrl: 'Central',
+      cntral: 'Central',
+    };
+    const grouped = new Map<string, { region: string; revenue: number; profit: number; orders: number }>();
+    for (const r of m.regionalPerformance) {
+      const raw = r.region.trim().replace(/\s+/g, ' ');
+      const lower = raw.toLowerCase();
+      const key = typoMap[lower] ?? lower.replace(/\b\w/g, (c) => c.toUpperCase());
+      const cur = grouped.get(key) ?? { region: key, revenue: 0, profit: 0, orders: 0 };
+      cur.revenue += r.revenue;
+      cur.profit += r.profit;
+      cur.orders += r.orders;
+      grouped.set(key, cur);
+    }
+    return Array.from(grouped.values())
+      .map((r) => ({
+        ...r,
+        marginPct: r.revenue > 0 ? (r.profit / r.revenue) * 100 : 0,
+        sharePct: m.totalRevenue > 0 ? (r.revenue / m.totalRevenue) * 100 : 0,
+      }))
+      .sort((a, b) => b.revenue - a.revenue);
+  }, [m.regionalPerformance, m.totalRevenue]);
+
   const regions = useMemo(
-    () => m.regionalPerformance.map((r) => r.region),
-    [m.regionalPerformance]
+    () => normalizedRegions.map((r) => r.region),
+    [normalizedRegions]
   );
 
   const regionRow = useMemo(
-    () => m.regionalPerformance.find((r) => r.region === selectedRegion) ?? null,
-    [m.regionalPerformance, selectedRegion]
+    () => normalizedRegions.find((r) => r.region === selectedRegion) ?? null,
+    [normalizedRegions, selectedRegion]
   );
 
   const regionScale = useMemo(() => {
@@ -129,13 +171,18 @@ export function PowerBIReportCanvas({
   const topProductsChartData = useMemo(
     () =>
       m.topProducts.slice(0, 5).map((p) => ({
-        name: p.product.length > 16 ? `${p.product.slice(0, 15)}…` : p.product,
+        name: p.product.length > 15 ? `${p.product.slice(0, 14)}…` : p.product,
         fullName: p.product,
         value: metricFocus === 'revenue' ? p.revenue : p.profit,
         marginPct: p.marginPct,
         sharePct: p.sharePct,
       })),
     [m.topProducts, metricFocus]
+  );
+
+  const hasNonZeroMargin = useMemo(
+    () => normalizedRegions.some((r) => Math.abs(r.marginPct) > 0.01),
+    [normalizedRegions]
   );
 
   const clearInsights = useMemo(() => {
@@ -146,16 +193,16 @@ export function PowerBIReportCanvas({
         tag: 'TOP PRODUCT',
         badgeClass: 'bg-blue-100 text-blue-700',
         bgClass: 'bg-blue-50/70 border-blue-200/80',
-        text: `${topProd.product} leads with ${fmtCurrency(topProd.revenue)} (${topProd.sharePct.toFixed(1)}% share, ${topProd.marginPct.toFixed(1)}% margin).`,
+        text: `${topProd.product} leads with ${fmtCurrency(topProd.revenue, currencySym)} (${topProd.sharePct.toFixed(1)}% share, ${topProd.marginPct.toFixed(1)}% margin).`,
       });
     }
-    const bestMarginReg = [...m.regionalPerformance].sort((a, b) => b.marginPct - a.marginPct)[0];
+    const bestMarginReg = [...normalizedRegions].sort((a, b) => b.marginPct - a.marginPct)[0];
     if (bestMarginReg) {
       list.push({
         tag: 'BEST MARGIN',
         badgeClass: 'bg-emerald-100 text-emerald-700',
         bgClass: 'bg-emerald-50/70 border-emerald-200/80',
-        text: `${bestMarginReg.region} leads profitability at ${bestMarginReg.marginPct.toFixed(1)}% (${fmtCurrency(bestMarginReg.profit)} profit).`,
+        text: `${bestMarginReg.region} leads profitability at ${bestMarginReg.marginPct.toFixed(1)}% (${fmtCurrency(bestMarginReg.profit, currencySym)} profit).`,
       });
     }
     if (mlModel) {
@@ -186,17 +233,16 @@ export function PowerBIReportCanvas({
 
   return (
     <div
-      className={`${
-        fullscreen
-          ? 'fixed inset-0 z-50 bg-[#f3f5fa] p-3 flex flex-col h-screen overflow-hidden text-slate-900'
-          : 'rounded-xl border border-slate-200 bg-[#f3f5fa] text-slate-900 shadow-sm flex flex-col lg:h-[calc(100vh-7.75rem)] min-h-[640px] overflow-hidden'
-      }`}
+      className={`${fullscreen
+        ? 'fixed inset-0 z-50 app-canvas-bg p-3 flex flex-col h-screen overflow-hidden text-slate-900'
+        : 'rounded-2xl card-3d text-slate-900 flex flex-col overflow-x-hidden'
+        }`}
     >
-      {/* Power BI Light Ribbon & Interactive Slicers */}
-      <div className="shrink-0 bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      {/* Executive BI Light Ribbon & Interactive Slicers */}
+      <div className="shrink-0 bg-[#e8effe]/90 backdrop-blur-md border-b border-indigo-200/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-mono font-bold tracking-wide shrink-0 shadow-xs">
-            POWER BI · 16:9
+            ANALYTIXIQ BI · 16:9
           </span>
           <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate max-w-[260px] sm:max-w-md">
             {reportTitle}
@@ -207,7 +253,7 @@ export function PowerBIReportCanvas({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#e3ebfc] border border-slate-200 text-xs">
             <Filter className="w-3 h-3 text-blue-600" />
             <select
               aria-label="Filter by region"
@@ -224,7 +270,7 @@ export function PowerBIReportCanvas({
             </select>
           </div>
 
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-mono">
+          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#dbe5fa] border border-slate-200 text-[11px] font-mono">
             {(
               [
                 ['ALL', 'Full'],
@@ -236,28 +282,26 @@ export function PowerBIReportCanvas({
                 key={key}
                 type="button"
                 onClick={() => setPeriodWindow(key)}
-                className={`px-2 py-0.5 rounded-md font-medium transition-colors ${
-                  periodWindow === key
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`px-2 py-0.5 rounded-md font-medium transition-colors ${periodWindow === key
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 {label}
               </button>
             ))}
           </div>
 
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-mono">
+          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#dbe5fa] border border-slate-200 text-[11px] font-mono">
             {(['revenue', 'profit'] as const).map((mKey) => (
               <button
                 key={mKey}
                 type="button"
                 onClick={() => setMetricFocus(mKey)}
-                className={`px-2 py-0.5 rounded-md capitalize font-medium transition-colors ${
-                  metricFocus === mKey
-                    ? 'bg-teal-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`px-2 py-0.5 rounded-md capitalize font-medium transition-colors ${metricFocus === mKey
+                  ? 'bg-teal-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 {mKey}
               </button>
@@ -268,7 +312,7 @@ export function PowerBIReportCanvas({
             <button
               type="button"
               onClick={resetSlicers}
-              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-slate-700 bg-[#edf2ff] border border-slate-200 rounded-lg hover:bg-[#e3ebfc]"
               title="Reset slicers"
             >
               <RotateCcw className="w-3 h-3" />
@@ -278,7 +322,7 @@ export function PowerBIReportCanvas({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono font-medium text-slate-700 bg-[#edf2ff] border border-slate-200 rounded-lg hover:bg-[#e3ebfc]"
             title="Print Landscape PDF"
           >
             <Printer className="w-3 h-3 text-slate-600" />
@@ -297,14 +341,16 @@ export function PowerBIReportCanvas({
       </div>
 
       {/* Single-Frame 16:9 Light Landscape Grid */}
-      <div className="flex-1 min-h-0 p-3 grid grid-rows-[auto_minmax(0,1.1fr)_minmax(0,1fr)] gap-3">
-        {/* Row 1: 5 Vibrant Executive KPI Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 shrink-0">
-          <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2.5 shadow-2xs border-t-3 border-t-blue-600">
-            <div className="text-[10px] font-mono font-semibold uppercase text-slate-500">Total Revenue</div>
+      <div className={fullscreen ? 'flex-1 min-h-0 p-3 grid grid-rows-[auto_minmax(0,1.1fr)_minmax(0,1fr)] gap-3' : 'p-3 space-y-3'}>
+        {/* Row 1: 5 Vibrant 3D Executive KPI Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 shrink-0">
+          <div className="card-3d card-3d-hover rounded-xl px-3.5 py-2.5 border-t-3 border-t-blue-600">
+            <div className="text-[10px] font-mono font-semibold uppercase text-slate-500 truncate" title={revLabel}>
+              {revLabel}
+            </div>
             <div className="flex items-baseline justify-between gap-2 mt-0.5">
               <span className="text-lg font-bold font-mono tabular-nums text-slate-900">
-                {fmtCurrency(kpis.revenue)}
+                {fmtCurrency(kpis.revenue, currencySym)}
               </span>
               <span className="text-[11px] font-mono font-semibold text-blue-600">
                 {kpis.sharePct.toFixed(0)}%
@@ -312,11 +358,11 @@ export function PowerBIReportCanvas({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2.5 shadow-2xs border-t-3 border-t-emerald-600">
+          <div className="card-3d card-3d-hover rounded-xl px-3.5 py-2.5 border-t-3 border-t-emerald-600">
             <div className="text-[10px] font-mono font-semibold uppercase text-slate-500">Net Profit</div>
             <div className="flex items-baseline justify-between gap-2 mt-0.5">
               <span className="text-lg font-bold font-mono tabular-nums text-emerald-600">
-                {fmtCurrency(kpis.profit)}
+                {fmtCurrency(kpis.profit, currencySym)}
               </span>
               <span className="text-[11px] font-mono font-semibold text-slate-500">
                 {kpis.marginPct.toFixed(1)}%
@@ -324,7 +370,7 @@ export function PowerBIReportCanvas({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2.5 shadow-2xs border-t-3 border-t-teal-600">
+          <div className="card-3d card-3d-hover rounded-xl px-3.5 py-2.5 border-t-3 border-t-teal-600">
             <div className="text-[10px] font-mono font-semibold uppercase text-slate-500">Profit Margin</div>
             <div className="flex items-baseline justify-between gap-2 mt-0.5">
               <span className="text-lg font-bold font-mono tabular-nums text-slate-900">
@@ -334,19 +380,19 @@ export function PowerBIReportCanvas({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2.5 shadow-2xs border-t-3 border-t-amber-500">
+          <div className="card-3d card-3d-hover rounded-xl px-3.5 py-2.5 border-t-3 border-t-amber-500">
             <div className="text-[10px] font-mono font-semibold uppercase text-slate-500">{kpis.unitsLabel}</div>
             <div className="flex items-baseline justify-between gap-2 mt-0.5">
               <span className="text-lg font-bold font-mono tabular-nums text-slate-900">
                 {kpis.unitsOrOrders.toLocaleString()}
               </span>
               <span className="text-[11px] font-mono font-semibold text-amber-600">
-                AOV {fmtCurrency(kpis.aov)}
+                AOV {fmtCurrency(kpis.aov, currencySym)}
               </span>
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200/90 rounded-xl px-3.5 py-2.5 shadow-2xs border-t-3 border-t-violet-600 col-span-2 sm:col-span-1">
+          <div className="card-3d card-3d-hover rounded-xl px-3.5 py-2.5 border-t-3 border-t-violet-600 col-span-2 sm:col-span-1">
             <div className="text-[10px] font-mono font-semibold uppercase text-slate-500 flex items-center gap-1">
               <TrendingUp className="w-3 h-3 text-violet-600" />
               OLS Growth
@@ -357,16 +403,16 @@ export function PowerBIReportCanvas({
                   ? `${mlModel.metrics.monthlyGrowthRatePct >= 0 ? '+' : ''}${mlModel.metrics.monthlyGrowthRatePct.toFixed(1)}%`
                   : '—'}
               </span>
-              <span className="text-[11px] font-mono font-semibold text-violet-600">
-                {mlModel ? `R² ${mlModel.metrics.r2.toFixed(2)}` : ''}
+              <span className={`text-[11px] font-mono font-semibold ${mlModel && mlModel.metrics.r2 < 0.25 ? 'text-amber-600' : 'text-violet-600'}`}>
+                {mlModel ? (mlModel.metrics.r2 < 0.25 ? `Low R² ${mlModel.metrics.r2.toFixed(2)}` : `R² ${mlModel.metrics.r2.toFixed(2)}`) : ''}
               </span>
             </div>
           </div>
         </div>
 
         {/* Row 2 (Primary Importance): 8-Col Trend + Forecast Combo | 4-Col Regional Donut */}
-        <div className="min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <section className="lg:col-span-8 bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs flex flex-col min-h-0">
+        <div className="min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3">
+          <section className="md:col-span-8 card-3d rounded-xl p-3.5 flex flex-col min-h-0">
             <div className="flex items-center justify-between mb-1.5 shrink-0">
               <h4 className="text-xs font-bold text-slate-800 font-mono uppercase tracking-wider">
                 1. Monthly {metricFocus === 'revenue' ? 'Revenue' : 'Profit'} &amp; 3M OLS Forecast
@@ -375,20 +421,20 @@ export function PowerBIReportCanvas({
                 {selectedRegion === 'ALL' ? 'All Regions' : selectedRegion}
               </span>
             </div>
-            <div className="flex-1 min-h-[160px]">
+            <div className={fullscreen ? 'flex-1 min-h-[160px]' : 'h-[210px] xl:h-[235px]'}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={trendData} margin={{ top: 6, right: 10, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} />
+                  <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#000000' }} minTickGap={24} interval="preserveStartEnd" tickLine={false} axisLine={{ stroke: '#94a3b8' }} />
                   <YAxis
-                    tickFormatter={(v) => fmtCurrency(Number(v))}
-                    tick={{ fontSize: 11, fill: '#475569' }}
+                    tickFormatter={(v) => fmtCurrency(Number(v), currencySym)}
+                    tick={{ fontSize: 11, fill: '#000000' }}
                     axisLine={false}
                     tickLine={false}
                     width={58}
                   />
                   <Tooltip
-                    formatter={(v: unknown) => fmtCurrency(Number(v))}
+                    formatter={(v: unknown) => fmtCurrency(Number(v), currencySym)}
                     contentStyle={{
                       backgroundColor: '#ffffff',
                       border: '1px solid #e2e8f0',
@@ -398,7 +444,7 @@ export function PowerBIReportCanvas({
                       boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px', color: '#334155' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', color: '#000000' }} />
                   <Area
                     type="monotone"
                     dataKey={metricFocus}
@@ -423,41 +469,43 @@ export function PowerBIReportCanvas({
             </div>
           </section>
 
-          <section className="lg:col-span-4 bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs flex flex-col min-h-0">
+          <section className="md:col-span-4 card-3d rounded-xl p-3.5 flex flex-col min-h-0">
             <div className="flex items-center justify-between mb-1 shrink-0">
               <h4 className="text-xs font-bold text-slate-800 font-mono uppercase tracking-wider">
                 2. Regional Revenue Share
               </h4>
-              <span className="text-[10px] font-mono text-slate-500">CLICK TO FILTER</span>
+              <span className="text-[10px] font-mono text-slate-500">
+                {selectedRegion === 'ALL' ? 'CLICK TO FILTER' : `FILTERED: ${selectedRegion.toUpperCase()}`}
+              </span>
             </div>
-            <div className="flex-1 min-h-[160px]">
+            <div className={fullscreen ? 'flex-1 min-h-[160px]' : 'h-[210px] xl:h-[235px]'}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={m.regionalPerformance}
+                    data={normalizedRegions}
                     dataKey="revenue"
                     nameKey="region"
-                    innerRadius="48%"
-                    outerRadius="78%"
+                    innerRadius="42%"
+                    outerRadius="70%"
                     paddingAngle={3}
                     onClick={(_data, idx) => {
-                      const reg = m.regionalPerformance[idx]?.region;
+                      const reg = normalizedRegions[idx]?.region;
                       if (reg) {
                         setSelectedRegion((prev) => (prev === reg ? 'ALL' : reg));
                       }
                     }}
                     className="cursor-pointer"
                   >
-                    {m.regionalPerformance.map((entry, idx) => (
+                    {normalizedRegions.map((entry, idx) => (
                       <Cell
                         key={entry.region}
                         fill={PIE_COLORS[idx % PIE_COLORS.length]}
-                        opacity={selectedRegion === 'ALL' || selectedRegion === entry.region ? 1 : 0.25}
+                        opacity={selectedRegion === 'ALL' || selectedRegion === entry.region ? 1 : 0.45}
                       />
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(v: unknown) => fmtCurrency(Number(v))}
+                    formatter={(v: unknown) => fmtCurrency(Number(v), currencySym)}
                     contentStyle={{
                       backgroundColor: '#ffffff',
                       border: '1px solid #e2e8f0',
@@ -467,7 +515,7 @@ export function PowerBIReportCanvas({
                       boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px', color: '#334155' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', color: '#000000' }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -475,12 +523,12 @@ export function PowerBIReportCanvas({
         </div>
 
         {/* Row 3: 4-Col Top Products Bar | 4-Col Regional Margin % | 4-Col Clear Insights */}
-        <div className="min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <section className="lg:col-span-4 bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs flex flex-col min-h-0">
+        <div className="min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3">
+          <section className="md:col-span-4 card-3d rounded-xl p-3.5 flex flex-col min-h-0">
             <h4 className="text-xs font-bold text-slate-800 font-mono uppercase tracking-wider mb-1.5 shrink-0">
               3. Top 5 Products ({metricFocus})
             </h4>
-            <div className="flex-1 min-h-[140px]">
+            <div className={fullscreen ? 'flex-1 min-h-[140px]' : 'h-[190px] xl:h-[210px]'}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={topProductsChartData}
@@ -490,17 +538,18 @@ export function PowerBIReportCanvas({
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
                   <XAxis
                     type="number"
-                    tickFormatter={(v) => fmtCurrency(Number(v))}
-                    tick={{ fontSize: 10, fill: '#475569' }}
+                    tickFormatter={(v) => fmtCurrency(Number(v), currencySym)}
+                    tick={{ fontSize: 11, fill: '#000000' }}
                   />
                   <YAxis
                     type="category"
                     dataKey="name"
-                    tick={{ fontSize: 11, fill: '#0f172a' }}
-                    width={92}
+                    tick={{ fontSize: 11, fill: '#000000' }}
+                    width={108}
+                    interval={0}
                   />
                   <Tooltip
-                    formatter={(v: unknown) => fmtCurrency(Number(v))}
+                    formatter={(v: unknown) => fmtCurrency(Number(v), currencySym)}
                     contentStyle={{
                       backgroundColor: '#ffffff',
                       border: '1px solid #e2e8f0',
@@ -520,24 +569,26 @@ export function PowerBIReportCanvas({
             </div>
           </section>
 
-          <section className="lg:col-span-4 bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs flex flex-col min-h-0">
+          <section className="md:col-span-4 card-3d rounded-xl p-3.5 flex flex-col min-h-0">
             <h4 className="text-xs font-bold text-slate-800 font-mono uppercase tracking-wider mb-1.5 shrink-0">
-              4. Regional Profit Margin (%)
+              {hasNonZeroMargin ? '4. Regional Profit Margin (%)' : '4. Regional Order Volume'}
             </h4>
-            <div className="flex-1 min-h-[140px]">
+            <div className={fullscreen ? 'flex-1 min-h-[140px]' : 'h-[190px] xl:h-[210px]'}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={m.regionalPerformance} margin={{ top: 4, right: 10, left: 0, bottom: 0 }}>
+                <BarChart data={normalizedRegions} margin={{ top: 4, right: 10, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="region" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} />
+                  <XAxis dataKey="region" tick={{ fontSize: 11, fill: '#000000' }} tickLine={false} />
                   <YAxis
-                    tickFormatter={(v) => `${v}%`}
-                    tick={{ fontSize: 11, fill: '#475569' }}
+                    tickFormatter={(v) => (hasNonZeroMargin ? `${v}%` : `${v}`)}
+                    tick={{ fontSize: 11, fill: '#000000' }}
                     axisLine={false}
                     tickLine={false}
                     width={42}
                   />
                   <Tooltip
-                    formatter={(v: unknown) => `${Number(v).toFixed(1)}%`}
+                    formatter={(v: unknown) =>
+                      hasNonZeroMargin ? `${Number(v).toFixed(1)}%` : `${Number(v).toLocaleString()} orders`
+                    }
                     contentStyle={{
                       backgroundColor: '#ffffff',
                       border: '1px solid #e2e8f0',
@@ -547,13 +598,19 @@ export function PowerBIReportCanvas({
                       boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
                     }}
                   />
-                  <Bar dataKey="marginPct" name="Margin %" fill="#0d9488" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                  <Bar
+                    dataKey={hasNonZeroMargin ? 'marginPct' : 'orders'}
+                    name={hasNonZeroMargin ? 'Margin %' : 'Orders'}
+                    fill={hasNonZeroMargin ? '#0d9488' : '#7c3aed'}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </section>
 
-          <section className="lg:col-span-4 bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs flex flex-col justify-between min-h-0">
+          <section className={`md:col-span-4 card-3d rounded-xl p-3.5 flex flex-col justify-between min-h-0 ${fullscreen ? '' : 'max-h-[260px]'}`}>
             <div className="flex items-center gap-1.5 mb-2 shrink-0">
               <Lightbulb className="w-4 h-4 text-amber-500" />
               <h4 className="text-xs font-bold text-slate-800 font-mono uppercase tracking-wider">

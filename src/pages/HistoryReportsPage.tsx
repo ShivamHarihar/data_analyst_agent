@@ -29,7 +29,7 @@ export function HistoryReportsPage({
   return (
     <div className="space-y-6">
       {overview && (
-        <section className="bg-white border border-slate-200 rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 shadow-2xs">
+        <section className="card-3d rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
           <div className="p-4">
             <div className="text-[11px] font-mono uppercase text-slate-500">Completed Runs</div>
             <div className="text-xl font-semibold font-mono tabular-nums text-slate-900 mt-1">
@@ -57,13 +57,13 @@ export function HistoryReportsPage({
         </section>
       )}
 
-      <div className="inline-flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg shadow-2xs">
+      <div className="inline-flex items-center gap-1 p-1 card-3d rounded-xl">
         <button
           type="button"
           onClick={() => setTab('tasks')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
             tab === 'tasks'
-              ? 'bg-indigo-600 text-white shadow-xs'
+              ? 'btn-3d-primary text-white'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -78,9 +78,9 @@ export function HistoryReportsPage({
         <button
           type="button"
           onClick={() => setTab('reports')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
             tab === 'reports'
-              ? 'bg-indigo-600 text-white shadow-xs'
+              ? 'btn-3d-primary text-white'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >

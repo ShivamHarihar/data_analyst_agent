@@ -271,7 +271,7 @@ async def start_or_execute_task(task_id: str) -> Tuple[Task, Optional[str]]:
             checkpointType="plan_and_cleaning",
             title="Checkpoint 1: Approve Analytical Plan & Data Quality Findings",
             summary=(
-                f'NEXUS Analyst inspected "{dataset.displayName}" ({profile.rowCount} rows, {profile.totalMissingCells} missing cells, {profile.duplicateRowCount} duplicates) '
+                f'AnalytixIQ Analyst inspected "{dataset.displayName}" ({profile.rowCount} rows, {profile.totalMissingCells} missing cells, {profile.duplicateRowCount} duplicates) '
                 "and is ready to execute full statistical analysis, SQL verification, and ML forecasting."
             ),
             proposedDetails=[
@@ -423,7 +423,7 @@ async def execute_analytical_stages(task_id: str, pause_before_final_delivery: b
         6,
         f"periods={len(computed['metricsSummary'].monthlyTrends)}",
         (
-            f'R²={computed["mlModel"].metrics.r2:.2f}, RMSE=${computed["mlModel"].metrics.rmse:,.0f}, '
+            f'R²={computed["mlModel"].metrics.r2:.2f}, RMSE={profile.detectedSemanticColumns.get("currencySymbol") or "$"}{computed["mlModel"].metrics.rmse:,.0f}, '
             "3-month forecast generated"
         ),
     )
@@ -531,7 +531,7 @@ async def execute_analytical_stages(task_id: str, pause_before_final_delivery: b
             title="Checkpoint 2: Review Intermediate Findings & Approve Final Report",
             summary=(
                 "Statistical computation, ML forecasting, and Quality Control are complete. Review the verified metrics below "
-                "before NEXUS Analyst compiles and publishes the executive report."
+                "before AnalytixIQ Analyst compiles and publishes the executive report."
             ),
             proposedDetails=[
                 (

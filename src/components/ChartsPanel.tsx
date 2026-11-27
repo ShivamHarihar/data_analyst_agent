@@ -13,24 +13,25 @@ import {
 } from 'recharts';
 import type { Visualization } from '../types/nexus';
 
-function formatTickValue(val: number): string {
-  if (Math.abs(val) >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(val) >= 1_000) return `$${(val / 1_000).toFixed(0)}k`;
-  return `$${val}`;
+function formatTickValue(val: number, sym = '$'): string {
+  if (Math.abs(val) >= 1_000_000) return `${sym}${(val / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(val) >= 1_000) return `${sym}${(val / 1_000).toFixed(0)}k`;
+  return `${sym}${val}`;
 }
 
-function formatTooltipValue(val: unknown): string {
+function formatTooltipValue(val: unknown, sym = '$'): string {
   const num = Number(val);
   if (!Number.isFinite(num)) return String(val ?? '');
-  return `$${num.toLocaleString()}`;
+  return `${sym}${num.toLocaleString()}`;
 }
 
 interface ChartsPanelProps {
   visualizations: Visualization[];
   compact?: boolean;
+  currencySymbol?: string;
 }
 
-export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProps) {
+export function ChartsPanel({ visualizations, compact = false, currencySymbol = '$' }: ChartsPanelProps) {
   if (visualizations.length === 0) {
     return (
       <div className="border border-slate-200 bg-white rounded-xl p-8 text-center shadow-2xs">
@@ -65,14 +66,14 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
                     tickLine={false}
                   />
                   <YAxis
-                    tickFormatter={formatTickValue}
+                    tickFormatter={(v) => formatTickValue(Number(v), currencySymbol)}
                     tick={{ fontSize: 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
                     width={58}
                   />
                   <Tooltip
-                    formatter={formatTooltipValue}
+                    formatter={(v: unknown) => formatTooltipValue(v, currencySymbol)}
                     contentStyle={{
                       backgroundColor: '#ffffff',
                       border: '1px solid #e2e8f0',
@@ -113,14 +114,14 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
                     tickLine={false}
                   />
                   <YAxis
-                    tickFormatter={formatTickValue}
+                    tickFormatter={(v) => formatTickValue(Number(v), currencySymbol)}
                     tick={{ fontSize: 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
                     width={58}
                   />
                   <Tooltip
-                    formatter={formatTooltipValue}
+                    formatter={(v: unknown) => formatTooltipValue(v, currencySymbol)}
                     contentStyle={{
                       backgroundColor: '#ffffff',
                       border: '1px solid #e2e8f0',
@@ -157,14 +158,14 @@ export function ChartsPanel({ visualizations, compact = false }: ChartsPanelProp
                     tickFormatter={(v: string) => (v.length > 14 ? `${v.slice(0, 14)}...` : v)}
                   />
                   <YAxis
-                    tickFormatter={formatTickValue}
+                    tickFormatter={(v) => formatTickValue(Number(v), currencySymbol)}
                     tick={{ fontSize: 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
                     width={58}
                   />
                   <Tooltip
-                    formatter={formatTooltipValue}
+                    formatter={(v: unknown) => formatTooltipValue(v, currencySymbol)}
                     contentStyle={{
                       backgroundColor: '#ffffff',
                       border: '1px solid #e2e8f0',

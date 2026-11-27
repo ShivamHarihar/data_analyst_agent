@@ -17,6 +17,7 @@ import { PowerBIPage } from './pages/PowerBIPage';
 import { DataHubPage } from './pages/DataHubPage';
 import { HistoryReportsPage } from './pages/HistoryReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { LandingPage } from './pages/LandingPage';
 import type {
   AIEmployee,
   Approval,
@@ -33,7 +34,7 @@ type PageId = 'workspace' | 'powerbi' | 'data-hub' | 'history' | 'settings';
 
 const NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof Bot }> = [
   { id: 'workspace', label: 'Analyst Workspace', icon: Bot },
-  { id: 'powerbi', label: 'Power BI Report', icon: BarChart3 },
+  { id: 'powerbi', label: 'Executive BI', icon: BarChart3 },
   { id: 'data-hub', label: 'Data Hub', icon: Database },
   { id: 'history', label: 'History & Reports', icon: FileText },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -41,8 +42,36 @@ const NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof Bot }> = [
 
 const MANAGER_AVATAR_URL = '/src/assets/images/avatar_manager_profile_1795517394416.jpg';
 
+const VALID_PAGES: PageId[] = ['workspace', 'powerbi', 'data-hub', 'history', 'settings'];
+
+function parseHashRoute(): { showLanding: boolean; page: PageId } {
+  const hash = window.location.hash.replace(/^#\/?/, '') as PageId;
+  if (VALID_PAGES.includes(hash)) {
+    return { showLanding: false, page: hash };
+  }
+  return { showLanding: true, page: 'workspace' };
+}
+
 export default function App() {
-  const [activePage, setActivePage] = useState<PageId>('workspace');
+  const initialRoute = parseHashRoute();
+  const [showLanding, setShowLanding] = useState(initialRoute.showLanding);
+  const [activePage, setActivePage] = useState<PageId>(initialRoute.page);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = parseHashRoute();
+      setShowLanding(next.showLanding);
+      setActivePage(next.page);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  function navigateRoute(landing: boolean, page: PageId = activePage) {
+    setShowLanding(landing);
+    setActivePage(page);
+    window.location.hash = landing ? '#/' : `#/${page}`;
+  }
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [booting, setBooting] = useState(true);
@@ -81,7 +110,7 @@ export default function App() {
     setReports(repRes.reports);
     setSelectedTaskId((prev) => {
       if (prev && taskRes.tasks.some((t) => t.id === prev)) return prev;
-      return taskRes.tasks[0]?.id ?? null;
+      return null;
     });
   }, []);
 
@@ -113,7 +142,7 @@ export default function App() {
         await applySession(session);
       } catch (err: unknown) {
         if (mounted) {
-          setBootError(err instanceof Error ? err.message : 'Unable to connect to NEXUS AI backend.');
+          setBootError(err instanceof Error ? err.message : 'Unable to connect to AnalytixIQ backend.');
         }
       } finally {
         if (mounted) setBooting(false);
@@ -149,21 +178,23 @@ export default function App() {
   }
 
   function handleNavigate(page: string) {
-    if (page === 'employee' || page === 'overview' || page === 'analytics') {
-      setActivePage('workspace');
-    } else if (page === 'datasets' || page === 'data-sources') {
-      setActivePage('data-hub');
-    } else if (page === 'tasks' || page === 'reports' || page === 'activity') {
-      setActivePage('history');
-    } else {
-      setActivePage(page as PageId);
+    let target: PageId = 'workspace';
+    if (page === 'employee' || page === 'overview' || page === 'analytics' || page === 'workspace') {
+      target = 'workspace';
+    } else if (page === 'datasets' || page === 'data-sources' || page === 'data-hub') {
+      target = 'data-hub';
+    } else if (page === 'tasks' || page === 'reports' || page === 'activity' || page === 'history') {
+      target = 'history';
+    } else if (VALID_PAGES.includes(page as PageId)) {
+      target = page as PageId;
     }
+    navigateRoute(false, target);
     setMobileNavOpen(false);
   }
 
   function handleOpenTask(taskId: string) {
     setSelectedTaskId(taskId);
-    setActivePage('workspace');
+    navigateRoute(false, 'workspace');
   }
 
   const pendingApprovalsCount = approvals.filter((a) => a.decision === 'pending').length;
@@ -175,9 +206,9 @@ export default function App() {
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-mono font-medium">
             <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-            NEXUS ENGINE BOOTING
+            ANALYTIXIQ ENGINE BOOTING
           </div>
-          <div className="text-xl font-bold tracking-tight text-slate-900">NEXUS AI</div>
+          <div className="text-xl font-bold tracking-tight text-slate-900">AnalytixIQ</div>
           <p className="text-xs text-slate-500 font-mono">Initializing autonomous data analyst runtime...</p>
         </div>
       </div>
@@ -202,35 +233,66 @@ export default function App() {
     );
   }
 
+  if (showLanding) {
+    return (
+      <>
+        <LandingPage
+          onLaunchWorkspace={(initialPage = 'workspace') => {
+            navigateRoute(false, initialPage);
+          }}
+          onOpenAuth={() => {
+            setAccountModalTab('login');
+            setAccountModalOpen(true);
+          }}
+          datasetCount={datasets.length}
+          taskCount={tasks.length}
+          geminiConfigured={geminiConfigured}
+        />
+        <AccountWorkspaceModal
+          open={accountModalOpen}
+          initialTab={accountModalTab}
+          onClose={() => setAccountModalOpen(false)}
+          onSessionUpdate={applySession}
+          onWorkspaceCreated={handleWorkspaceCreated}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen app-canvas-bg text-slate-900 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white/90 backdrop-blur-xl border-r border-slate-200/80">
-        <div className="h-14 px-5 border-b border-slate-200/80 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-600 to-cyan-500 flex items-center justify-center shadow-sm shadow-indigo-500/20">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-gradient-to-b from-[#eaf0ff]/95 via-[#e2eafe]/95 to-[#d8e3fc]/95 backdrop-blur-xl border-r border-indigo-200/80 shadow-[4px_0_24px_-8px_rgba(67,56,202,0.14)]">
+        <div className="h-14 px-5 border-b border-indigo-200/70 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigateRoute(true)}
+            className="flex items-center gap-2.5 text-left hover:opacity-80 transition-opacity"
+            title="Back to Homepage"
+          >
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-600 to-cyan-500 flex items-center justify-center shadow-sm shadow-indigo-500/25">
               <Bot className="w-4 h-4 text-white" />
             </div>
             <span className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">
-              NEXUS <span className="text-indigo-600 font-mono text-xs">AI</span>
+              Analytix<span className="text-indigo-600 font-mono text-xs">IQ</span>
             </span>
-          </div>
-          <span className="px-1.5 py-0.5 text-[10px] font-mono rounded border border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold">
+          </button>
+          <span className="px-1.5 py-0.5 text-[10px] font-mono rounded border border-emerald-300/80 bg-emerald-100/80 text-emerald-800 font-semibold">
             v2.0
           </span>
         </div>
 
         {/* Workspace Selector */}
-        <div className="p-4 border-b border-slate-200/80 space-y-2">
+        <div className="p-4 border-b border-indigo-200/70 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500">Workspace</span>
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">Workspace</span>
             <button
               type="button"
               onClick={() => {
                 setAccountModalTab('workspace');
                 setAccountModalOpen(true);
               }}
-              className="inline-flex items-center gap-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-700"
+              className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-indigo-700 hover:text-indigo-800"
             >
               <Plus className="w-3 h-3" />
               New
@@ -240,7 +302,7 @@ export default function App() {
             aria-label="Active workspace"
             value={workspace?.id ?? ''}
             onChange={(e) => handleWorkspaceSwitch(e.target.value)}
-            className="w-full px-2.5 py-1.5 text-xs font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-2.5 py-1.5 text-xs font-semibold text-slate-900 bg-[#f2f6ff] border border-indigo-200/90 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             {workspaces.map((ws) => (
               <option key={ws.id} value={ws.id}>
@@ -248,11 +310,11 @@ export default function App() {
               </option>
             ))}
           </select>
-          <div className="text-[11px] text-slate-500 truncate">{organization?.name}</div>
+          <div className="text-[11px] text-slate-600 truncate">{organization?.name}</div>
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Primary navigation">
+        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activePage === item.id;
@@ -261,10 +323,10 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavigate(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 border border-transparent'
+                    ? 'btn-3d-primary text-white'
+                    : 'text-slate-700 hover:bg-[#f2f6ff]/80 hover:text-indigo-900 hover:shadow-2xs border border-transparent hover:border-indigo-200/60'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -282,31 +344,31 @@ export default function App() {
         </nav>
 
         {/* Runtime Status Pill */}
-        <div className="mx-3 mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1.5">
-          <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
-            <span className="flex items-center gap-1.5">
+        <div className="mx-3 mb-3 p-3 rounded-xl card-3d space-y-1.5">
+          <div className="flex items-center justify-between text-[10px] font-mono text-slate-600">
+            <span className="flex items-center gap-1.5 font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               RUNTIME
             </span>
-            <span className="text-emerald-700 font-semibold">ONLINE</span>
+            <span className="text-emerald-700 font-bold">ONLINE</span>
           </div>
-          <div className="text-[11px] font-mono text-slate-700 truncate">
+          <div className="text-[11px] font-mono text-slate-800 truncate">
             {geminiConfigured ? 'gemini-4-hydrogen' : 'deterministic-engine'}
           </div>
         </div>
 
         {/* Account Footer Action */}
-        <div className="p-3 border-t border-slate-200/80">
+        <div className="p-3 border-t border-indigo-200/70">
           <button
             type="button"
             onClick={() => {
               setAccountModalTab('register');
               setAccountModalOpen(true);
             }}
-            className="w-full flex items-center gap-3 text-left p-2 rounded-lg hover:bg-slate-50 transition-colors"
+            className="w-full flex items-center gap-3 text-left p-2 rounded-xl hover:bg-[#f2f6ff]/80 transition-colors"
           >
             {avatarFailed ? (
-              <div className="w-8 h-8 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold flex items-center justify-center shrink-0">
                 {(user?.name ?? 'M').slice(0, 2).toUpperCase()}
               </div>
             ) : (
@@ -315,14 +377,14 @@ export default function App() {
                 alt={user?.name ?? 'Manager profile'}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarFailed(true)}
-                className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                className="w-8 h-8 rounded-full object-cover border border-indigo-200 shrink-0"
               />
             )}
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-slate-900 truncate">
                 {user?.name ?? 'Manager'}
               </div>
-              <div className="text-[11px] text-slate-500 truncate">
+              <div className="text-[11px] text-slate-600 truncate">
                 {user?.isGuest ? 'Create / Switch Account' : user?.email}
               </div>
             </div>
@@ -337,9 +399,9 @@ export default function App() {
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative w-64 max-w-xs bg-white h-full border-r border-slate-200 flex flex-col z-10">
-            <div className="h-14 px-5 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-sm font-bold tracking-tight text-slate-900">NEXUS AI</span>
+          <aside className="relative w-64 max-w-xs bg-gradient-to-b from-[#eaf0ff] to-[#d8e3fc] h-full border-r border-indigo-200 flex flex-col z-10">
+            <div className="h-14 px-5 border-b border-indigo-200 flex items-center justify-between">
+              <span className="text-sm font-bold tracking-tight text-slate-900">AnalytixIQ</span>
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
@@ -349,7 +411,7 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+            <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activePage === item.id;
@@ -358,10 +420,10 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => handleNavigate(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-xl ${
                       isActive
-                        ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'btn-3d-primary text-white'
+                        : 'text-slate-700 hover:bg-[#f2f6ff] hover:text-indigo-900'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
@@ -377,7 +439,7 @@ export default function App() {
       {/* Main Content Shell */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
         {/* Contextual Top Bar */}
-        <header className="sticky top-0 z-20 h-14 bg-white/80 backdrop-blur-xl border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-14 bg-[#e8effe]/85 backdrop-blur-xl border-b border-indigo-200/80 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -413,7 +475,7 @@ export default function App() {
                 setAccountModalTab('register');
                 setAccountModalOpen(true);
               }}
-              className="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-xs whitespace-nowrap shrink-0"
+              className="px-3.5 py-1.5 text-xs font-semibold text-white btn-3d-primary rounded-lg whitespace-nowrap shrink-0"
             >
               {user?.isGuest ? 'Create Account' : 'Workspaces'}
             </button>
@@ -424,8 +486,8 @@ export default function App() {
         <main
           className={`flex-1 w-full mx-auto ${
             activePage === 'powerbi'
-              ? 'p-4 sm:p-5 max-w-none'
-              : 'p-5 sm:p-7 max-w-[1440px]'
+              ? 'p-3.5 sm:p-4 max-w-none'
+              : 'p-3.5 sm:p-5 max-w-[1440px]'
           }`}
         >
           {activePage === 'workspace' && (
@@ -467,6 +529,8 @@ export default function App() {
               organization={organization}
               workspace={workspace}
               aiEmployee={aiEmployee}
+              geminiConfigured={geminiConfigured}
+              onGeminiConfiguredChange={setGeminiConfigured}
               onEmployeeUpdated={setAIEmployee}
               onOpenAccountModal={(tab) => {
                 setAccountModalTab(tab);

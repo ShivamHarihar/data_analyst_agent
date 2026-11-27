@@ -134,7 +134,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white btn-3d-primary rounded-lg disabled:opacity-50 whitespace-nowrap"
           >
             <Upload className="w-4 h-4" />
             {uploading ? 'Uploading & Profiling...' : 'Upload CSV / Excel'}
@@ -157,7 +157,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Dataset List */}
-        <section className="xl:col-span-4 bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <section className="xl:col-span-4 card-3d rounded-2xl overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
             <h2 className="text-xs font-semibold text-slate-900">Workspace Datasets</h2>
             <span className="text-xs text-slate-500 tabular-nums">{datasets.length}</span>
@@ -169,7 +169,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
                 <li
                   key={ds.id}
                   className={`p-4 flex items-start justify-between gap-2 transition-colors ${
-                    active ? 'bg-blue-50/50' : 'hover:bg-slate-50'
+                    active ? 'bg-blue-50/50' : 'hover:bg-[#e3ebfc]'
                   }`}
                 >
                   <button
@@ -210,13 +210,13 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
         {/* Dataset Profiler + Cleaner + Sample Preview */}
         <div className="xl:col-span-8 space-y-6">
           {loadingDetail || !detail || !profile ? (
-            <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-sm text-slate-500">
+            <div className="card-3d rounded-2xl p-10 text-center text-sm text-slate-500">
               Select a dataset to view its automated data profile.
             </div>
           ) : (
             <>
               {/* Profile Summary Strip */}
-              <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <section className="card-3d rounded-2xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-semibold text-slate-900">{detail.displayName}</h2>
@@ -258,7 +258,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
               </section>
 
               {/* Column Schema & Statistical Profile */}
-              <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <section className="card-3d rounded-2xl overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-200">
                   <h3 className="text-sm font-semibold text-slate-900">
                     Column Schema &amp; Distribution Profile
@@ -267,7 +267,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                      <tr className="bg-[#e3ebfc] border-b border-slate-200 text-slate-500">
                         <th className="py-2.5 px-4 font-medium">Column</th>
                         <th className="py-2.5 px-4 font-medium">Type</th>
                         <th className="py-2.5 px-4 font-medium text-right">Missing</th>
@@ -305,7 +305,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
               </section>
 
               {/* Non-Destructive Data Cleaner */}
-              <section className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+              <section className="card-3d rounded-2xl p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-200">
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900">
@@ -364,7 +364,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
                           fillNumericNulls: e.target.value as CleaningOptions['fillNumericNulls'],
                         }))
                       }
-                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md bg-white"
+                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md bg-[#edf2ff]"
                     >
                       <option value="median">Impute with Median</option>
                       <option value="mean">Impute with Mean</option>
@@ -385,7 +385,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
                           fillCategoricalNulls: e.target.value as CleaningOptions['fillCategoricalNulls'],
                         }))
                       }
-                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md bg-white"
+                      className="w-full px-2.5 py-1.5 border border-slate-200 rounded-md bg-[#edf2ff]"
                     >
                       <option value="unknown">Fill with &quot;Unknown&quot;</option>
                       <option value="none">Leave as NULL</option>
@@ -398,7 +398,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
                     type="button"
                     disabled={cleaningBusy}
                     onClick={handlePreviewClean}
-                    className="px-4 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                    className="px-4 py-2 text-xs font-medium text-slate-800 bg-[#edf2ff] border border-slate-300 rounded-lg hover:bg-[#e3ebfc]"
                   >
                     Preview Cleaning Diff
                   </button>
@@ -406,7 +406,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
                     type="button"
                     disabled={cleaningBusy}
                     onClick={handleApplyClean}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white btn-3d-primary rounded-lg"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     Apply &amp; Save Cleaned Copy
@@ -424,7 +424,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
                       <div className="overflow-x-auto border border-slate-200 rounded-lg">
                         <table className="w-full text-left border-collapse text-xs font-mono">
                           <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                            <tr className="bg-[#e3ebfc] border-b border-slate-200 text-slate-500">
                               <th className="py-2 px-3">Row</th>
                               <th className="py-2 px-3">Column</th>
                               <th className="py-2 px-3">Before</th>
@@ -452,7 +452,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
 
               {/* Sample Rows Preview */}
               {detail.previewRows && detail.previewRows.length > 0 && (
-                <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <section className="card-3d rounded-2xl overflow-hidden">
                   <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-slate-900">
                       Sample Records (First 25 Rows)
@@ -461,7 +461,7 @@ export function DatasetsPage({ datasets, onRefreshWorkspace }: DatasetsPageProps
                   <div className="overflow-x-auto max-h-72">
                     <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
                       <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                        <tr className="bg-[#e3ebfc] border-b border-slate-200 text-slate-500">
                           {detail.columns.map((c) => (
                             <th key={c} className="py-2 px-3 font-medium whitespace-nowrap">
                               {c}

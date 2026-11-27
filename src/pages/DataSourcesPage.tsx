@@ -130,7 +130,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
         <button
           type="button"
           onClick={() => setShowAddForm((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 whitespace-nowrap self-start"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white btn-3d-primary rounded-lg whitespace-nowrap self-start"
         >
           <Plus className="w-4 h-4" />
           Register SQL Source
@@ -138,7 +138,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
       </div>
 
       {showAddForm && (
-        <section className="bg-white border border-slate-200 rounded-lg p-6">
+        <section className="card-3d rounded-2xl p-6">
           <div className="flex items-center justify-between pb-3 border-b border-slate-200">
             <h2 className="text-sm font-semibold text-slate-900">
               Register Read-Only Database Connection
@@ -173,7 +173,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
                 onChange={(e) =>
                   setSourceType(e.target.value as 'postgresql_readonly' | 'mysql_readonly')
                 }
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-[#edf2ff]"
               >
                 <option value="postgresql_readonly">PostgreSQL (Read-Only)</option>
                 <option value="mysql_readonly">MySQL (Read-Only)</option>
@@ -241,14 +241,14 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-[#edf2ff] border border-slate-200 rounded-lg hover:bg-[#e3ebfc]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingSource}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium text-white btn-3d-primary rounded-lg disabled:opacity-50"
               >
                 {savingSource ? 'Saving...' : 'Save Encrypted Connection'}
               </button>
@@ -258,7 +258,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
       )}
 
       {/* Registered Sources Table */}
-      <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+      <section className="card-3d rounded-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900">Connected Data Sources</h2>
           <span className="text-xs text-slate-500 tabular-nums">{dataSources.length} configured</span>
@@ -269,7 +269,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+                <tr className="bg-[#e3ebfc] border-b border-slate-200 text-xs text-slate-500">
                   <th className="py-2.5 px-4 font-medium">Name</th>
                   <th className="py-2.5 px-4 font-medium">Adapter</th>
                   <th className="py-2.5 px-4 font-medium">Host / Database</th>
@@ -315,7 +315,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
       </section>
 
       {/* Live Read-Only SQL Query Workbench */}
-      <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
+      <section className="card-3d rounded-2xl p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-slate-200">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
@@ -337,7 +337,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
               key={sq.label}
               type="button"
               onClick={() => setSql(sq.sql)}
-              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-md transition-colors"
+              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-[#dbe5fa] hover:bg-slate-200/80 rounded-md transition-colors"
             >
               {sq.label}
             </button>
@@ -358,7 +358,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
             <button
               type="submit"
               disabled={runningSql}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white btn-3d-primary rounded-lg disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5" />
               {runningSql ? 'Executing...' : 'Run Read-Only Query'}
@@ -374,7 +374,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
 
         {sqlResult && (
           <div className="border border-slate-200 rounded-lg overflow-hidden">
-            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs text-slate-600 font-mono tabular-nums">
+            <div className="px-4 py-2.5 bg-[#e3ebfc] border-b border-slate-200 flex items-center justify-between text-xs text-slate-600 font-mono tabular-nums">
               <span>
                 Table: {sqlResult.tableName} · {sqlResult.rowCount} row(s)
                 {sqlResult.truncated ? ' (capped by row limit)' : ''}
@@ -384,7 +384,7 @@ export function DataSourcesPage({ onRefreshWorkspace }: DataSourcesPageProps) {
             <div className="overflow-x-auto max-h-80">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-white text-slate-500">
+                  <tr className="border-b border-slate-200 bg-[#edf2ff] text-slate-500">
                     {sqlResult.columns.map((col) => (
                       <th key={col} className="py-2 px-3 font-medium font-mono">
                         {col}

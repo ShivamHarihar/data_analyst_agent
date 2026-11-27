@@ -106,6 +106,9 @@ export interface DataProfile {
     profitColumn: string | null;
     costColumn: string | null;
     unitsColumn: string | null;
+    priceColumn?: string | null;
+    discountColumn?: string | null;
+    currencySymbol?: string | null;
   };
   generatedAt: string;
 }

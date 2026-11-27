@@ -104,7 +104,7 @@ export function TasksPage({
                     type="button"
                     disabled={busyApprovalId === app.id}
                     onClick={() => handleApproval(app.id, 'approved')}
-                    className="px-3.5 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap"
+                    className="px-3.5 py-2 text-xs font-medium text-white btn-3d-primary rounded-lg disabled:opacity-50 whitespace-nowrap"
                   >
                     Approve &amp; Resume
                   </button>
@@ -130,7 +130,7 @@ export function TasksPage({
         </section>
       )}
 
-      <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+      <section className="card-3d rounded-2xl overflow-hidden">
         {filteredTasks.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
             No tasks match this filter yet. Assign a task from the AI Employee workspace.
