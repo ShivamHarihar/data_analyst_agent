@@ -55,13 +55,13 @@ def is_postgres_enabled() -> bool:
 
 
 def _connect_postgres():
-    import psycopg2
+    import psycopg
 
     raw_url = _get_database_url()
     if "sslmode=" not in raw_url:
         sep = "&" if "?" in raw_url else "?"
         raw_url = f"{raw_url}{sep}sslmode=require"
-    return psycopg2.connect(raw_url)
+    return psycopg.connect(raw_url)
 
 
 def _ensure_postgres_table(conn) -> None:
