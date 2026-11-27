@@ -9,3 +9,6 @@ coverage/
 .andromity/
 __pycache__/
 *.pyc
+storage/
+python_app/storage/
+.vscode/
