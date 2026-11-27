@@ -111,21 +111,21 @@ export function LandingPage({
 
       {/* Hero Section */}
       <main className="flex-1">
-        <section className="max-w-7xl mx-auto px-5 sm:px-8 py-10 lg:py-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <section className="max-w-7xl mx-auto px-5 sm:px-8 py-8 md:py-12">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 lg:gap-10 items-center">
             {/* Left Copy */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35 }}
-              className="lg:col-span-6 space-y-5"
+              className="md:col-span-6 space-y-4 md:space-y-5"
             >
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-mono font-semibold">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 AUTONOMOUS DATA ANALYST · {geminiConfigured ? 'GEMINI + DETERMINISTIC' : 'DETERMINISTIC ENGINE'}
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-bold tracking-tight text-slate-900 leading-[1.12]">
+              <h1 className="text-3xl md:text-4xl lg:text-[44px] font-bold tracking-tight text-slate-900 leading-[1.12]">
                 Turn raw spreadsheets into{' '}
                 <span className="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 bg-clip-text text-transparent">
                   verified executive intelligence.
@@ -177,7 +177,7 @@ export function LandingPage({
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.08 }}
-              className="lg:col-span-6"
+              className="md:col-span-6"
             >
               <div className="card-3d rounded-2xl overflow-hidden">
                 {/* Mock Window Chrome */}
@@ -257,7 +257,7 @@ export function LandingPage({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             {PIPELINE_STEPS.map((step) => {
               const Icon = step.icon;
               return (
